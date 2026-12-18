@@ -1,25 +1,29 @@
 /* =========================================================================
-   STRICT NON-OVERLAPPING AUDIO ENGINE + WEB AUDIO SFX
-   - Single active audio element at any time
-   - Synchronous cancellation on phase/slide/question skip or unmount
-   - No skipped-phase or buffered-audio bleed
+   ELEVENLABS-ONLY NON-OVERLAPPING AUDIO ENGINE + WEB AUDIO SFX
+   - Voice Provider: ElevenLabs
+   - Voice Name: Alice (Clear, Engaging Educator)
+   - Voice ID: Xb7hH8MSUJpSbSDYk0k2
+   - Model: eleven_multilingual_v2
+   - NO robotic browser speechSynthesis fallback
    ========================================================================= */
 export const VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2';
+export const MODEL_ID = 'eleven_multilingual_v2';
 
 export const STYLE_SETTINGS = {
-  celebration: { stability: 0.12, similarity_boost: 0.45, style: 0.75, rate: 1.04, pitch: 1.16 },
-  encouragement: { stability: 0.16, similarity_boost: 0.50, style: 0.65, rate: 0.98, pitch: 1.08 },
-  question: { stability: 0.20, similarity_boost: 0.55, style: 0.55, rate: 0.94, pitch: 1.06 },
-  emphasis: { stability: 0.16, similarity_boost: 0.50, style: 0.60, rate: 0.92, pitch: 1.04 },
-  thinking: { stability: 0.24, similarity_boost: 0.60, style: 0.35, rate: 0.90, pitch: 0.98 },
-  statement: { stability: 0.20, similarity_boost: 0.55, style: 0.50, rate: 0.96, pitch: 1.02 }
+  celebration: { stability: 0.12, similarity_boost: 0.45, style: 0.75, use_speaker_boost: true },
+  encouragement: { stability: 0.16, similarity_boost: 0.50, style: 0.65, use_speaker_boost: true },
+  question: { stability: 0.20, similarity_boost: 0.55, style: 0.55, use_speaker_boost: true },
+  emphasis: { stability: 0.16, similarity_boost: 0.50, style: 0.60, use_speaker_boost: true },
+  thinking: { stability: 0.24, similarity_boost: 0.60, style: 0.35, use_speaker_boost: true },
+  statement: { stability: 0.20, similarity_boost: 0.55, style: 0.50, use_speaker_boost: true }
 };
 
 export let audioMuted = false;
-let ttsVoice = null;
 let currentAudioElement = null;
 let currentQueue = 0;
 let audioCtx = null;
+let pendingGestureRetryCleanup = null;
+const dynamicAudioCache = new Map();
 
 function getAudioCtx() {
   if (typeof window === 'undefined') return null;
@@ -31,6 +35,10 @@ function getAudioCtx() {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+}
+
+export function unlockAudio() {
+  getAudioCtx();
 }
 
 export function playClick() {
@@ -88,27 +96,16 @@ export function playSFX(type = 'correct') {
   } catch {}
 }
 
-function pickVoice() {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return null;
-  return (
-    voices.find(v => /female|alice|zira|samantha|victoria|google us english|google uk english female/i.test(v.name)) ||
-    voices.find(v => v.lang && v.lang.startsWith('en')) ||
-    voices[0]
-  );
-}
-
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  window.speechSynthesis.onvoiceschanged = () => {
-    ttsVoice = pickVoice();
-  };
-  ttsVoice = pickVoice();
-}
-
 export function setMuted(m) {
   audioMuted = m;
   if (m) stopNarration();
+}
+
+function clearPendingGestureRetry() {
+  if (pendingGestureRetryCleanup) {
+    pendingGestureRetryCleanup();
+    pendingGestureRetryCleanup = null;
+  }
 }
 
 function cleanupCurrentAudio() {
@@ -127,6 +124,7 @@ function cleanupCurrentAudio() {
 
 export function stopNarration() {
   currentQueue++;
+  clearPendingGestureRetry();
   cleanupCurrentAudio();
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
@@ -135,92 +133,113 @@ export function stopNarration() {
   }
 }
 
-function speakSegment(seg, queueToken) {
-  return new Promise((resolve) => {
-    if (audioMuted || queueToken !== currentQueue || !seg || !seg.text) {
-      return resolve();
-    }
+async function fetchDynamicElevenLabsUrl(seg) {
+  const apiKey = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ELEVENLABS_API_KEY : null;
+  if (!apiKey || !seg?.text) return null;
 
-    if (seg.file) {
-      try {
-        cleanupCurrentAudio();
-        const audio = new Audio(seg.file);
-        currentAudioElement = audio;
+  const cacheKey = `${seg.style || 'statement'}:${seg.text}`;
+  if (dynamicAudioCache.has(cacheKey)) {
+    return dynamicAudioCache.get(cacheKey);
+  }
 
-        const finish = () => {
-          if (currentAudioElement === audio) {
-            cleanupCurrentAudio();
-          }
-          resolve();
-        };
-
-        audio.onplay = () => {
-          // Critical guard: if user skipped phase/slide while buffering, stop immediately
-          if (queueToken !== currentQueue || audioMuted) {
-            finish();
-          }
-        };
-
-        audio.onended = finish;
-
-        audio.onerror = () => {
-          if (currentAudioElement === audio) {
-            cleanupCurrentAudio();
-          }
-          // Only fall back if this narration is still active and not cancelled
-          if (queueToken === currentQueue && !audioMuted) {
-            fallbackSpeech(seg, queueToken).then(resolve);
-          } else {
-            resolve();
-          }
-        };
-
-        audio.play().catch((err) => {
-          if (currentAudioElement === audio) {
-            cleanupCurrentAudio();
-          }
-          // AbortError happens on fast navigation/skip — do NOT fall back to speechSynthesis!
-          if (err?.name === 'AbortError' || queueToken !== currentQueue || audioMuted) {
-            return resolve();
-          }
-          fallbackSpeech(seg, queueToken).then(resolve);
-        });
-        return;
-      } catch {
-        // Fall through
-      }
-    }
-
-    fallbackSpeech(seg, queueToken).then(resolve);
-  });
+  try {
+    const voiceSettings = STYLE_SETTINGS[seg.style] || STYLE_SETTINGS.statement;
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`, {
+      method: 'POST',
+      headers: {
+        'xi-api-key': apiKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        text: seg.text,
+        model_id: MODEL_ID,
+        voice_settings: voiceSettings
+      })
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    dynamicAudioCache.set(cacheKey, url);
+    return url;
+  } catch {
+    return null;
+  }
 }
 
-function fallbackSpeech(seg, queueToken) {
+function playAudioUrl(url, queueToken) {
   return new Promise((resolve) => {
-    if (
-      audioMuted ||
-      queueToken !== currentQueue ||
-      typeof window === 'undefined' ||
-      !('speechSynthesis' in window) ||
-      !seg.text
-    ) {
+    if (audioMuted || queueToken !== currentQueue || !url) {
       return resolve();
     }
+
     try {
-      window.speechSynthesis.cancel();
-      const cfg = STYLE_SETTINGS[seg.style] || STYLE_SETTINGS.statement;
-      const utter = new SpeechSynthesisUtterance(seg.text);
-      if (ttsVoice) utter.voice = ttsVoice;
-      utter.rate = cfg.rate;
-      utter.pitch = cfg.pitch;
-      utter.volume = 1;
-      utter.onend = resolve;
-      utter.onerror = resolve;
-      window.speechSynthesis.speak(utter);
+      cleanupCurrentAudio();
+      const audio = new Audio(url);
+      currentAudioElement = audio;
+
+      const finish = () => {
+        if (currentAudioElement === audio) {
+          cleanupCurrentAudio();
+        }
+        resolve();
+      };
+
+      audio.onplay = () => {
+        if (queueToken !== currentQueue || audioMuted) {
+          finish();
+        }
+      };
+
+      audio.onended = finish;
+      audio.onerror = finish;
+
+      audio.play().catch((err) => {
+        if (currentAudioElement === audio) {
+          cleanupCurrentAudio();
+        }
+        // If browser autoplay blocked before first user tap, queue a one-time retry on next pointer/key gesture
+        if (err?.name === 'NotAllowedError' && queueToken === currentQueue && !audioMuted && typeof window !== 'undefined') {
+          clearPendingGestureRetry();
+          const retryOnGesture = () => {
+            clearPendingGestureRetry();
+            if (queueToken === currentQueue && !audioMuted) {
+              playAudioUrl(url, queueToken).then(resolve);
+            } else {
+              resolve();
+            }
+          };
+          window.addEventListener('pointerdown', retryOnGesture, { once: true });
+          window.addEventListener('keydown', retryOnGesture, { once: true });
+          pendingGestureRetryCleanup = () => {
+            window.removeEventListener('pointerdown', retryOnGesture);
+            window.removeEventListener('keydown', retryOnGesture);
+          };
+          return;
+        }
+        resolve();
+      });
     } catch {
       resolve();
     }
   });
+}
+
+async function speakSegment(seg, queueToken) {
+  if (audioMuted || queueToken !== currentQueue || !seg || !seg.text) {
+    return;
+  }
+
+  // 1. Always use pre-generated static ElevenLabs MP3 file when available
+  if (seg.file) {
+    await playAudioUrl(seg.file, queueToken);
+    return;
+  }
+
+  // 2. Dynamic ElevenLabs Alice fallback if an unmapped phrase ever occurs (no browser TTS!)
+  const dynamicUrl = await fetchDynamicElevenLabsUrl(seg);
+  if (dynamicUrl && queueToken === currentQueue && !audioMuted) {
+    await playAudioUrl(dynamicUrl, queueToken);
+  }
 }
 
 export async function narrate(segments, autoplay = true) {
