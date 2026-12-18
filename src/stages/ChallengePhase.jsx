@@ -6,7 +6,7 @@ import { HintOverlay } from '../components/shared/HintOverlay.jsx';
 import { FeedbackOverlay } from '../components/shared/FeedbackOverlay.jsx';
 import { CHALLENGE_PUZZLES } from '../data/patternData.js';
 import { playClick, playSFX, stopNarration } from '../audio.js';
-import { playStageNarration, speakSuccess, speakTryAgain } from '../narration.js';
+import { playStageNarration } from '../narration.js';
 
 export function ChallengePhase({
   muted,
@@ -56,7 +56,7 @@ export function ChallengePhase({
         onEarnStar(1);
         onPuzzleSolved(puzzle.id);
       }
-      speakSuccess(`Brilliant! ${puzzle.explanation}`, muted);
+      playStageNarration(`challenge_p${puzzle.id}_ok`, muted);
       setFeedbackModal({
         isCorrect: true,
         xpEarned: isPuzzleDone ? 0 : earned,
