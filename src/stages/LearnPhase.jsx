@@ -6,7 +6,7 @@ import { ConceptCard } from '../components/shared/ConceptCard.jsx';
 import { StatusBanner } from '../components/shared/StatusBanner.jsx';
 import { LEARN_LESSONS } from '../data/patternData.js';
 import { playClick, playSFX, stopNarration } from '../audio.js';
-import { playStageNarration, speakSuccess, speakTryAgain } from '../narration.js';
+import { playStageNarration } from '../narration.js';
 
 export function LearnPhase({ muted, learnedIds = [], isCompleted, onLessonComplete, onComplete }) {
   const [lessonIdx, setLessonIdx] = useState(0);
@@ -35,12 +35,12 @@ export function LearnPhase({ muted, learnedIds = [], isCompleted, onLessonComple
     if (opt === lesson.checkAnswer) {
       playSFX('correct');
       setFeedback({ ok: true, msg: `Spot on! ${lesson.tip}` });
-      speakSuccess(`Great job! ${lesson.tip}`, muted);
+      playStageNarration(`learn_${lesson.id}_ok`, muted);
       onLessonComplete(lesson.id);
     } else {
       playSFX('wrong');
       setFeedback({ ok: false, msg: `Try again! Remember: ${lesson.tip}` });
-      speakTryAgain(`Try again! ${lesson.tip}`, muted);
+      playStageNarration(`learn_${lesson.id}_wrong`, muted);
     }
   };
 
