@@ -3,8 +3,8 @@ import { Volume2, ArrowRight, Lock } from 'lucide-react';
 import { BgSymbols } from '../components/TopNav.jsx';
 import { NumberHopDiagram, PipMascot, SingaporeStudentBadge } from '../components/PatternVisuals.jsx';
 import { StatusBanner } from '../components/shared/StatusBanner.jsx';
-import { playClick, playSFX, stopNarration } from '../audio.js';
-import { playStageNarration, speakPrompt } from '../narration.js';
+import { playClick, playSFX, stopNarration, unlockAudio } from '../audio.js';
+import { playStageNarration } from '../narration.js';
 
 export function WonderPhase({ muted, isCompleted, wonderAnswered, onAnswered, onComplete }) {
   const [selectedGuess, setSelectedGuess] = useState(wonderAnswered ? 10 : null);
@@ -20,6 +20,7 @@ export function WonderPhase({ muted, isCompleted, wonderAnswered, onAnswered, on
   }, [muted]);
 
   const handleGuess = (num) => {
+    unlockAudio();
     playClick();
     stopNarration();
     setSelectedGuess(num);
@@ -37,7 +38,7 @@ export function WonderPhase({ muted, isCompleted, wonderAnswered, onAnswered, on
         ok: false,
         msg: 'Look closely at the hops: 2 to 4 is +2, 4 to 6 is +2, 6 to 8 is +2. What is 8 + 2?'
       });
-      speakPrompt('Look closely! 2 to 4 adds 2. What is 8 plus 2?', muted);
+      playStageNarration('wonder_wrong', muted);
     }
   };
 
@@ -68,12 +69,10 @@ export function WonderPhase({ muted, isCompleted, wonderAnswered, onAnswered, on
             <SingaporeStudentBadge character="mei" size={50} />
             <button
               type="button"
-              onClick={() =>
-                speakPrompt(
-                  'Kai and Mei found glowing stepping stones in their school garden: 2, 4, 6, 8! What number comes next, and what is the secret jump rule?',
-                  muted
-                )
-              }
+              onClick={() => {
+                unlockAudio();
+                playStageNarration('wonder_1', muted);
+              }}
               className="bg-purple-800/70 hover:bg-purple-700 border border-purple-300/40 text-white font-display text-xs sm:text-sm px-3.5 py-1.5 rounded-full flex items-center gap-1.5 cursor-pointer transition"
             >
               <Volume2 size={14} />
