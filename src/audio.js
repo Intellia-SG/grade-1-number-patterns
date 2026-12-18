@@ -8,6 +8,7 @@
    ========================================================================= */
 export const VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2';
 export const MODEL_ID = 'eleven_multilingual_v2';
+export const NARRATION_PLAYBACK_RATE = 0.88; // Gentle Grade 1 pace without changing pitch
 
 export const STYLE_SETTINGS = {
   celebration: { stability: 0.12, similarity_boost: 0.45, style: 0.75, use_speaker_boost: true },
@@ -175,6 +176,10 @@ function playAudioUrl(url, queueToken) {
     try {
       cleanupCurrentAudio();
       const audio = new Audio(url);
+      audio.preservesPitch = true;
+      audio.webkitPreservesPitch = true;
+      audio.mozPreservesPitch = true;
+      audio.playbackRate = NARRATION_PLAYBACK_RATE;
       currentAudioElement = audio;
 
       const finish = () => {
