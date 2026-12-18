@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { playSFX, setMuted, stopNarration } from './audio.js';
-import { speakTryAgain } from './narration.js';
+import { playSFX, setMuted, stopNarration, unlockAudio } from './audio.js';
+import { playStageNarration } from './narration.js';
 import { TopNav } from './components/TopNav.jsx';
 import { BadgeToast } from './components/shared/BadgeToast.jsx';
 import { Modal } from './components/shared/Modal.jsx';
@@ -111,7 +111,7 @@ export function App() {
           : progress.currentPhase;
         setLockNotice(`${stageMeta?.label || 'Stage'} is locked! Complete ${prevLabel} first.`);
         playSFX('wrong');
-        speakTryAgain(`Complete ${prevLabel} first to unlock ${stageMeta?.label}!`, muted);
+        if (stageMeta) playStageNarration(`locked_${stageMeta.key}`, muted);
         writeStageToUrl(fallbackStage);
         return;
       }
@@ -142,7 +142,7 @@ export function App() {
       const prevLabel = getPreviousStageLabel(stageObj.key);
       playSFX('wrong');
       setLockNotice(`${stageObj.label} is locked! Complete ${prevLabel} first.`);
-      speakTryAgain(`Complete ${prevLabel} first to unlock ${stageObj.label}!`, muted);
+      playStageNarration(`locked_${stageObj.key}`, muted);
     },
     [muted]
   );
@@ -234,6 +234,7 @@ export function App() {
   }, []);
 
   const handleBeginOrContinue = () => {
+    unlockAudio();
     stopNarration();
     const target = getHighestUnlockedStage(progress.completed);
     setProgress(prev => ({
