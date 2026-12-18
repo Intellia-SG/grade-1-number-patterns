@@ -5,7 +5,7 @@ import { NumberHopDiagram, PictureClusterSVG, PipMascot } from '../components/Pa
 import { StatusBanner } from '../components/shared/StatusBanner.jsx';
 import { EXPLORE_CATEGORIES } from '../data/patternData.js';
 import { playClick, playSFX, stopNarration } from '../audio.js';
-import { playStageNarration, speakSuccess, speakTryAgain } from '../narration.js';
+import { playStageNarration } from '../narration.js';
 
 const CATEGORY_PIC_META = {
   objects: {
@@ -95,12 +95,12 @@ export function ExplorePhase({ muted, exploredIds = [], isCompleted, onCategoryC
     if (val === cat.answer) {
       playSFX('correct');
       setFeedback({ ok: true, msg: `Yes! ${cat.ruleText}!` });
-      speakSuccess(`Great job! ${cat.ruleText}`, muted);
+      playStageNarration(`explore_${cat.id}_ok`, muted);
       onCategoryComplete(cat.id);
     } else {
       playSFX('wrong');
       setFeedback({ ok: false, msg: `Hint: ${cat.hint}` });
-      speakTryAgain(cat.hint, muted);
+      playStageNarration(`explore_${cat.id}_hint`, muted);
     }
   };
 
