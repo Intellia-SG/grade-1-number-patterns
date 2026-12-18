@@ -1,7 +1,7 @@
 /* =========================================================================
-   COMPLETE AUDIO MAP (238 CLIPS: Stages, Explore, Learn, 100 Practice Qs +
-   100 Practice Hints, Challenge Puzzles + Hints, Celebration)
-   All spoken strings use Grade 1 natural pronunciation ("plus", "minus", "blank").
+   COMPLETE AUDIO MAP (274 CLIPS: Stages, Explore + Feedback, Learn + Feedback,
+   100 Practice Questions + 100 Hints, Challenge Puzzles/Hints/Feedback, Locks)
+   Voice: ElevenLabs Alice (Xb7hH8MSUJpSbSDYk0k2, eleven_multilingual_v2)
    ========================================================================= */
 import { EXPLORE_CATEGORIES, LEARN_LESSONS, STORY_SLIDES, CHALLENGE_PUZZLES } from './data/patternData.js';
 import { WORLD_QUESTIONS } from './data/practiceWorldsData.js';
@@ -25,6 +25,11 @@ const STATIC_ENTRIES = {
     text: 'Awesome! The frog adds plus 2 each hop: 2, 4, 6, 8, 10! Tap Unlock and Read Story to continue!',
     style: 'celebration',
     file: '/assets/audio/wonder_solved.mp3'
+  },
+  wonder_wrong: {
+    text: 'Look closely! 2 to 4 adds 2. What is 8 plus 2?',
+    style: 'thinking',
+    file: '/assets/audio/wonder_wrong.mp3'
   },
   explore_intro: {
     text: 'Welcome to the Explore Patterns Lab! Tap each box on the left: Colourful Objects, Fruits, Shapes, Toys, and Number Sequences. Solve each pattern to unlock the Learn stage!',
@@ -50,6 +55,37 @@ const STATIC_ENTRIES = {
     text: 'Amazing job, Pattern Detective! You completed all seven stages of The Magical Number Pattern Adventure!',
     style: 'celebration',
     file: '/assets/audio/celebration_1.mp3'
+  },
+  // Locked Stage Notices (so clicking a locked stage speaks in Alice's voice!)
+  locked_story: {
+    text: 'Story is locked! Complete Wonder first to unlock Story!',
+    style: 'encouragement',
+    file: '/assets/audio/locked_story.mp3'
+  },
+  locked_explore: {
+    text: 'Explore is locked! Complete Story first to unlock Explore!',
+    style: 'encouragement',
+    file: '/assets/audio/locked_explore.mp3'
+  },
+  locked_learn: {
+    text: 'Learn is locked! Complete Explore first to unlock Learn!',
+    style: 'encouragement',
+    file: '/assets/audio/locked_learn.mp3'
+  },
+  locked_practice: {
+    text: 'Practice is locked! Complete Learn first to unlock Practice!',
+    style: 'encouragement',
+    file: '/assets/audio/locked_practice.mp3'
+  },
+  locked_challenge: {
+    text: 'Challenge is locked! Complete Practice first to unlock Challenge!',
+    style: 'encouragement',
+    file: '/assets/audio/locked_challenge.mp3'
+  },
+  locked_celebration: {
+    text: 'Celebrate is locked! Complete Challenge first to unlock Celebrate!',
+    style: 'encouragement',
+    file: '/assets/audio/locked_celebration.mp3'
   }
 };
 
@@ -62,25 +98,45 @@ for (const slide of STORY_SLIDES) {
   };
 }
 
-// Explore Guidance per category (explore_objects .. explore_numbers)
+// Explore Guidance + Success + Hint per category (15 clips)
 for (const cat of EXPLORE_CATEGORIES) {
   STATIC_ENTRIES[`explore_${cat.id}`] = {
     text: cleanPronunciation(`${cat.desc} Tap the missing answer for ${cat.label}!`),
     style: 'encouragement',
     file: `/assets/audio/explore_${cat.id}.mp3`
   };
+  STATIC_ENTRIES[`explore_${cat.id}_ok`] = {
+    text: cleanPronunciation(`Great job! ${cat.ruleText}!`),
+    style: 'celebration',
+    file: `/assets/audio/explore_${cat.id}_ok.mp3`
+  };
+  STATIC_ENTRIES[`explore_${cat.id}_hint`] = {
+    text: cleanPronunciation(cat.hint),
+    style: 'thinking',
+    file: `/assets/audio/explore_${cat.id}_hint.mp3`
+  };
 }
 
-// Learn Lessons (learn_forward .. learn_missing)
+// Learn Lessons + Success + Wrong per lesson (18 clips)
 for (const lesson of LEARN_LESSONS) {
   STATIC_ENTRIES[`learn_${lesson.id}`] = {
     text: cleanPronunciation(`${lesson.explanation} ${lesson.checkQuestion}`),
     style: 'emphasis',
     file: `/assets/audio/learn_${lesson.id}.mp3`
   };
+  STATIC_ENTRIES[`learn_${lesson.id}_ok`] = {
+    text: cleanPronunciation(`Great job! ${lesson.tip}`),
+    style: 'celebration',
+    file: `/assets/audio/learn_${lesson.id}_ok.mp3`
+  };
+  STATIC_ENTRIES[`learn_${lesson.id}_wrong`] = {
+    text: cleanPronunciation(`Try again! ${lesson.tip}`),
+    style: 'thinking',
+    file: `/assets/audio/learn_${lesson.id}_wrong.mp3`
+  };
 }
 
-// Challenge Puzzles + Hints (challenge_p0 .. challenge_p5)
+// Challenge Puzzles + Hints + Success (18 clips)
 for (const puzzle of CHALLENGE_PUZZLES) {
   const seqSpoken = puzzle.sequence.map(x => (x === '?' ? 'blank' : String(x))).join(', ');
   STATIC_ENTRIES[`challenge_p${puzzle.id}`] = {
@@ -92,6 +148,11 @@ for (const puzzle of CHALLENGE_PUZZLES) {
     text: cleanPronunciation(`Hint: ${puzzle.hint}`),
     style: 'thinking',
     file: `/assets/audio/challenge_p${puzzle.id}_hint.mp3`
+  };
+  STATIC_ENTRIES[`challenge_p${puzzle.id}_ok`] = {
+    text: cleanPronunciation(`Brilliant! ${puzzle.explanation}`),
+    style: 'celebration',
+    file: `/assets/audio/challenge_p${puzzle.id}_ok.mp3`
   };
 }
 
